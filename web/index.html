@@ -1,7 +1,327 @@
-<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>潮纪 · Tideforge</title>
-<style>
-*{box-sizing:border-box}body{margin:0;background:#122d39;color:#f6edcd;font:14px system-ui;overflow:hidden}canvas{width:100vw;height:100dvh;image-rendering:pixelated;touch-action:none;cursor:grab}header,aside,footer{position:fixed;background:#101f23ed;border:1px solid #b5cdb441;box-shadow:0 8px 32px #08161840;border-radius:12px;padding:14px;backdrop-filter:blur(12px)}header{top:18px;left:18px;display:flex;align-items:center;gap:16px}b{font-size:19px;letter-spacing:3px}small{color:#a5bcb3;letter-spacing:2px}aside{right:18px;top:18px;width:248px;max-height:80dvh;overflow:auto}button,select,input{background:#263b3c;color:inherit;border:1px solid #ffffff21;padding:9px;border-radius:6px;cursor:pointer}button:hover,.active{background:#425753;border-color:#e6c783}aside button,aside select,input{width:100%;margin:4px 0;text-align:left}footer{bottom:18px;left:50%;transform:translateX(-50%);white-space:nowrap;padding:8px}article{line-height:2;margin:12px 0;border-block:1px solid #ffffff26;padding:10px 0;font-variant-numeric:tabular-nums}summary{cursor:pointer;margin:10px 0}#status{color:#ffd78a} @media(max-width:720px){aside{top:90px;max-height:55vh;width:198px}header{left:6px;gap:6px}small{display:none}}
-</style>
-<canvas></canvas><header><b>潮纪</b><small>TIDEFORGE</small><span id="clock">生成世界…</span><button id="panel">文明</button></header>
-<aside><small>01 / POLITIES</small><h3>文明观测站</h3><div id="list"></div><article></article><select aria-label="控制方式"><option>本地规则</option><option selected>在线 Q 学习</option><option>LLM · 外部模型</option></select><details><summary>研究副驾 / 模型配置</summary><input id="endpoint" value="http://localhost:11434/v1/chat/completions"><input id="model" value="qwen3:8b"><input id="question" placeholder="哪个国家最危险？"><button id="ask">分析当前快照</button><p id="answer"></p></details><div id="status"></div></aside>
-<footer><button id="pause">暂停</button> <button id="speed">1×</button> <button id="fit">全图</button> <button id="fullscreen">全屏</button> <button id="reset">新世界</button></footer><script type="module" src="app.js"></script></html>
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>潮纪 · 文明观测台</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #112e40;
+        color: #f7efd9;
+        font: 14px/1.55 system-ui;
+        overflow: hidden;
+        font-variant-numeric: tabular-nums;
+      }
+      #world {
+        width: 100vw;
+        height: 100dvh;
+        touch-action: none;
+        cursor: grab;
+        image-rendering: pixelated;
+      }
+      header,
+      aside,
+      footer,
+      nav,
+      #log,
+      dialog {
+        position: fixed;
+        background: #101f25f5;
+        border: 1px solid #b9d5cd36;
+        box-shadow: 0 8px 30px #08161855;
+        border-radius: 14px;
+        padding: 14px;
+        backdrop-filter: blur(12px);
+      }
+      header {
+        top: 16px;
+        left: 16px;
+        display: flex;
+        align-items: center;
+        gap: 18px;
+        padding: 10px 16px;
+      }
+      b {
+        font-size: 19px;
+        letter-spacing: 3px;
+      }
+      small,
+      summary {
+        color: #a5bcb3;
+        letter-spacing: 1px;
+      }
+      strong {
+        color: #ffd18a;
+      }
+      aside {
+        right: 16px;
+        top: 16px;
+        width: 302px;
+        max-height: calc(100dvh - 32px);
+        overflow: auto;
+        scrollbar-width: thin;
+      }
+      button,
+      select,
+      input {
+        background: #25383d;
+        color: inherit;
+        border: 1px solid #ffffff18;
+        padding: 9px 11px;
+        border-radius: 7px;
+        cursor: pointer;
+        font: inherit;
+      }
+      button:hover,
+      .active {
+        background: #3b504e;
+        border-color: #e6c783;
+      }
+      button:disabled {
+        opacity: 0.55;
+      }
+      aside button,
+      select,
+      input {
+        width: 100%;
+        margin: 3px 0;
+        text-align: left;
+      }
+      button span {
+        float: right;
+        color: #b1c1c2;
+      }
+      footer {
+        bottom: 16px;
+        left: calc((100vw - 300px) / 2);
+        transform: translateX(-50%);
+        white-space: nowrap;
+        padding: 7px;
+      }
+      article {
+        line-height: 1.9;
+        margin: 8px 0;
+        padding: 8px 0;
+        border-top: 1px solid #ffffff21;
+      }
+      summary {
+        cursor: pointer;
+        margin: 10px 0;
+      }
+      #status {
+        color: #ffd78a;
+      }
+      nav {
+        left: 16px;
+        top: 96px;
+        display: grid;
+        gap: 5px;
+        padding: 7px;
+      }
+      #log {
+        bottom: 86px;
+        left: 16px;
+        max-width: 360px;
+        font-size: 12px;
+        pointer-events: none;
+      }
+      #events {
+        color: #d1ddcf;
+        line-height: 1.9;
+      }
+      h3 {
+        margin: 4px 0 10px;
+      }
+      #chart {
+        width: 100%;
+        height: 54px;
+      }
+      dialog {
+        color: inherit;
+        width: min(460px, 92vw);
+        inset: 0;
+        margin: auto;
+        max-height: 85vh;
+        overflow: auto;
+      }
+      dialog::backdrop {
+        background: #0a171c80;
+      }
+      #answer {
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+      .row {
+        display: flex;
+        gap: 5px;
+        justify-content: space-between;
+        align-items: center;
+      }
+      .row > * {
+        flex: 1;
+        text-align: center;
+      }
+      #mark {
+        color: #ffce83;
+        font-size: 26px;
+      }
+      #clock {
+        white-space: nowrap;
+      }
+      #bar {
+        height: 4px;
+        background: #334744;
+        margin: 6px 0;
+      }
+      #bar div {
+        height: 100%;
+        background: #efc787;
+      }
+      #lab button {
+        margin-top: 6px;
+      }
+      #lab small {
+        display: block;
+        margin-top: 8px;
+      }
+      #list button {
+        padding: 6px 9px;
+      }
+      #pause {
+        background: #efc787;
+        color: #19272b;
+        font-weight: bold;
+      }
+      #loadscreen {
+        position: fixed;
+        inset: 0;
+        background: #102731;
+        display: grid;
+        place-items: center;
+        z-index: 5;
+      }
+      #loadscreen[hidden] {
+        display: none;
+      }
+      @media (max-width: 920px) {
+        aside {
+          top: 86px;
+          max-height: calc(100dvh - 168px);
+          width: min(288px, 75vw);
+        }
+        footer {
+          left: 50%;
+          bottom: 8px;
+        }
+        #log {
+          display: none;
+        }
+        header {
+          left: 8px;
+          gap: 8px;
+          padding: 7px;
+        }
+        header small,
+        #mark {
+          display: none;
+        }
+        button {
+          padding: 7px;
+        }
+        nav {
+          left: 8px;
+        }
+        #clock {
+          font-size: 11px;
+        }
+        b {
+          font-size: 16px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <canvas id="world" aria-label="文明地图"></canvas>
+    <header>
+      <span id="mark">✥</span><b>潮纪</b><small>TIDEFORGE / 02</small
+      ><span id="clock"></span><button id="panel">文明</button
+      ><button id="open">副驾</button>
+    </header>
+    <nav>
+      <button id="fit">全图</button><button id="plus">＋</button
+      ><button id="minus">−</button><button id="layer">战线</button
+      ><button id="fullscreen">全屏</button>
+    </nav>
+    <aside>
+      <small>01 / CIVILIZATIONS</small>
+      <h3>文明观测站</h3>
+      <div id="list"></div>
+      <article id="metrics"></article>
+      <div id="bar"><div></div></div>
+      <select aria-label="控制方式">
+        <option value="0">本地规则</option>
+        <option value="1" selected>神经网络 · 在线 Q 学习</option>
+        <option value="2">LLM · 外部模型</option>
+      </select>
+      <div id="status"></div>
+      <article id="forces"></article>
+      <small>全球人口 · 最近 120 个采样</small
+      ><canvas id="chart" width="260" height="54"></canvas>
+      <div id="global"></div>
+      <details>
+        <summary>研究记录与实验</summary>
+        <input
+          id="seed"
+          type="number"
+          min="0"
+          max="4294967295"
+          value="731"
+          aria-label="世界种子"
+        /><button id="create">按种子生成</button
+        ><button id="csv">导出观测 CSV</button
+        ><button id="export">导出回放 JSON</button
+        ><button id="import">导入回放</button
+        ><input id="file" type="file" accept=".json" hidden />
+      </details>
+    </aside>
+    <section id="log">
+      <small>CHRONICLE / 世界纪事</small>
+      <div id="events"></div>
+    </section>
+    <footer>
+      <button id="pause">暂停</button> <button id="speed">1×</button>
+      <button id="one">单步</button> <button id="save">存档</button>
+      <button id="restore">读档</button> <button id="reset">新世界</button>
+    </footer>
+    <dialog id="lab">
+      <div class="row">
+        <h3>研究副驾</h3>
+        <button id="close">关闭</button>
+      </div>
+      <small>离线工具 · 不发送数据</small>
+      <div class="row">
+        <button data-tool="risk">崩溃风险</button
+        ><button data-tool="fronts">战线</button
+        ><button data-tool="growth">人口趋势</button>
+      </div>
+      <p id="answer"></p>
+      <small
+        >仅在提问或启用 LLM
+        国策后向下方地址发送数据。使用可信、允许跨域的兼容服务。</small
+      ><input
+        id="endpoint"
+        aria-label="模型接口"
+        value="http://localhost:11434/v1/chat/completions"
+      /><input id="model" aria-label="模型" value="qwen3:8b" /><input
+        id="question"
+        placeholder="哪个国家最危险？"
+      /><button id="ask">调用模型与只读研究工具</button>
+    </dialog>
+    <div id="loadscreen">潮纪　/　正在测绘大陆…</div>
+    <script type="module" src="app.js"></script>
+  </body>
+</html>

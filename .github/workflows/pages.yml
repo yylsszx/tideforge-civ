@@ -10,6 +10,12 @@ jobs:
       - run: rustup target add wasm32-unknown-unknown
       - run: cargo test --release --locked
       - run: cargo build --release --locked --target wasm32-unknown-unknown && cp target/wasm32-unknown-unknown/release/tideforge.wasm web/core.wasm
+      - run: node tests/soak.mjs
+      - run: node scripts/standalone.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tideforge-offline
+          path: tideforge.html
       - uses: actions/upload-artifact@v4
         with:
           name: tideforge-web
