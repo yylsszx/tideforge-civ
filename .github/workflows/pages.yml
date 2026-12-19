@@ -1,0 +1,23 @@
+name: Tideforge
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup target add wasm32-unknown-unknown
+      - run: cargo test --release --locked
+      - run: cargo build --release --locked --target wasm32-unknown-unknown && cp target/wasm32-unknown-unknown/release/tideforge.wasm web/core.wasm
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tideforge-web
+          path: web
+      - name: Cloudflare Pages
+        if: github.ref == 'refs/heads/main' && vars.PAGES_PROJECT != ''
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy web --project-name=${{ vars.PAGES_PROJECT }} --branch=main
